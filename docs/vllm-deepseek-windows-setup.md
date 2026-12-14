@@ -310,6 +310,7 @@ source ~/vllm-env/bin/activate
 | `wsl -l -v` → "설치된 배포가 없습니다" | Store에서 설치만 하고 첫 실행을 안 함 | Ubuntu를 열어 첫 실행 완료 |
 | `WslRegisterDistribution failed with error: 0x80370114` | WSL2에 필요한 Windows 기능이 동작하지 않음 | 3단계 확인표 점검 |
 | `Get-Service vmcompute` → 서비스 없음 | **Windows 구성 요소 손상** (기능은 `Enabled`인데 실제 구성 요소가 없음) | 2단계(DISM/SFC) → 안 되면 2-1(Windows 재설치) ⏳ **미해결** |
+| `vmcompute.exe` 없음 + CBS 패키지 `VirtualMachinePlatform` 상태코드 5(제거 대기), `RebootPending` 있음 (2026-12-14 진단) | 끝나지 않은 Windows 서비스 작업이 재부팅을 기다리는 중 | 재부팅 → `deepseek-setup\1-windows-features.ps1`(관리자) → 재부팅 → `2-check.ps1` |
 | DISM이 37.8%에서 멈춤 | 구성 요소 저장소 손상 | 2단계 → 2-1 |
 | `Get-WindowsOptionalFeature ... 'System.Object[]'을(를) ...` | 기능 이름을 한 번에 두 개 넣음 | 기능 이름을 하나씩 넣어 실행 |
 | vLLM 메모리 부족 (OOM) | VRAM 초과 | `--max-model-len 4096` 또는 `--gpu-memory-utilization 0.80` |
@@ -337,3 +338,18 @@ ollama run deepseek-r1:14b
 | LoRA 파인튜닝 모델 | GGUF로 변환해서 사용 | 어댑터를 바로 붙여 사용 |
 
 > 나중에 WSL 문제가 해결되면 같은 PC에서 vLLM으로 옮기면 됩니다.
+
+### 플랜 B 실제 구성 (2026-12-14 완료)
+
+| 항목 | 값 |
+|---|---|
+| Ollama | 0.40.22 (`winget install Ollama.Ollama`) |
+| 모델 | `deepseek-r1:14b` (9GB, 100% GPU, 초당 약 43토큰) |
+| 문맥 길이 | 16384 (`OLLAMA_CONTEXT_LENGTH`, 사용자 환경변수) + `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` |
+| 서류작업 화면 | Open WebUI (`uv tool install --python 3.11 open-webui`) → http://localhost:3000 |
+| 실행 | 바탕화면 **DeepSeek 서류작업** 바로가기 (= `C:\Users\PCN\deepseek-setup\start-ollama.ps1`) |
+| 데이터 위치 | 대화·업로드 문서: `C:\Users\PCN\openwebui-data`, 모델: `C:\Users\PCN\.ollama\models` |
+
+### WSL 막힌 원인 (2026-12-14 진단)
+
+`VirtualMachinePlatform` 켜기가 15.1%에서 멈춤 → CBS 로그에 Windows 업데이트 다운로드가 `0 of 0 bytes`로 2초마다 재시작. 이 PC에 해당 구성 요소 원본이 없고 Windows 업데이트로도 받지 못하는 상태. **해결: 2-1(Windows 재설치, 파일 유지)** 후 `deepseek-setup\1-windows-features.ps1` 다시 실행.
